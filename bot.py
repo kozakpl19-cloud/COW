@@ -10,10 +10,8 @@ TOKEN = os.getenv("TOKEN")
 CHANNEL_ID = 1566768794129403914
 
 intents = discord.Intents.default()
-# Message Content intent is disabled - enable it in the Discord Developer Portal
-# (Bot -> Privileged Gateway Intents) and then restore the line below to make
-# the on_message handler see message text:
-# intents.message_content = True
+intents.message_content = True
+
 client = discord.Client(intents=intents)
 
 last_game = None
@@ -39,32 +37,27 @@ async def check_maps():
         def _fetch():
             return requests.get(
                 "https://kr-cowstats.com/games_list",
-                timeout=10
+                timeout=15
             ).text
 
         html = await asyncio.to_thread(_fetch)
 
-        soup = BeautifulSoup(html, "html.parser")
-        text = soup.get_text()
-
-        print(text[:3000])
-
-        match = re.search(
-            r'(\d{8}).*?server:\s*([A-Z]{2}).*?Scenario:\s*(.*?)\.\s*Start Date.*?Opens Slots:\s*(\d+)',
-            text,
+        matches = re.findall(
+            r'data-search="(1\d{7}).*?server:\s*([A-Z]{2}).*?Scenario:\s*(.*?)\..*?Opens Slots:\s*(\d+)',
+            html,
             re.S
         )
 
-        if not match:
+        if not matches:
             print("Nie znaleziono mapy")
             return
 
-        game_id = match.group(1)
-        server = match.group(2)
-        scenario = match.group(3).strip()
-        slots = match.group(4)
+        game_id, server, scenario, slots = matches[0]
 
-        print("Aktualne ID:", game_id)
+        print("ID:", game_id)
+        print("SERWER:", server)
+        print("MAPA:", scenario)
+        print("SLOTS:", slots)
 
         if last_game is None:
             last_game = game_id
@@ -96,10 +89,10 @@ f"""🚀 **NOWA MAPA CALL OF WAR!**
     except Exception as e:
         print("Błąd:", e)
 
-
 @client.event
 async def on_ready():
     print(f"Zalogowano jako {client.user}")
+
     if not check_maps.is_running():
         check_maps.start()
 
